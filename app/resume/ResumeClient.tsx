@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import type { TailoredResume } from '@/lib/types';
 import ATSKeyTermsDropdown from '@/components/ATSKeyTermsDropdown';
+import ResumeComparisonModal from '@/components/ResumeComparisonModal';
 import { getMatchedTermsFromResume } from '@/lib/utils/validation';
 
 export default function ResumeClient({ sessionId }: { sessionId: string | null }) {
@@ -16,6 +17,10 @@ export default function ResumeClient({ sessionId }: { sessionId: string | null }
   const [isLoading, setIsLoading] = useState(true);
   const [isGeneratingLetter, setIsGeneratingLetter] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
+  const [isModalOpen, setIsModalOpen] = useState(false);
+  const [originalResumeText, setOriginalResumeText] = useState<string>('');
+  const [suggestions, setSuggestions] = useState('');
+  const [isRegenerating, setIsRegenerating] = useState(false);
 
   useEffect(() => {
     if (!sessionId) {
@@ -30,6 +35,7 @@ export default function ResumeClient({ sessionId }: { sessionId: string | null }
         setCompanyName(data.companyName || null);
         setPosition(data.position || null);
         if (data.terms) setAllTerms(JSON.parse(data.terms));
+        if (data.resumeText) setOriginalResumeText(data.resumeText);
       })
       .catch((err) => console.error('Error fetching resume:', err))
       .finally(() => setIsLoading(false));
@@ -71,6 +77,42 @@ export default function ResumeClient({ sessionId }: { sessionId: string | null }
     }
   };
 
+  const handleRegenerateResume = async () => {
+    if (!suggestions.trim()) {
+      alert('Please enter your suggestions before regenerating.');
+      return;
+    }
+
+    setIsRegenerating(true);
+    try {
+      const res = await fetch('/api/generate/resume/regenerate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          sessionId,
+          suggestions: suggestions.trim()
+        }),
+      });
+
+      if (!res.ok) {
+        const error = await res.json();
+        throw new Error(error.error || 'Failed to regenerate resume');
+      }
+
+      const data = await res.json();
+      // Update the resume state and reload the page to show fresh data
+      setResume(data.resume);
+      setSuggestions('');
+
+      // Reload the page to show the updated resume
+      window.location.reload();
+    } catch (e) {
+      console.error(e);
+      alert(e instanceof Error ? e.message : 'Failed to regenerate resume');
+      setIsRegenerating(false);
+    }
+  };
+
   if (isLoading) {
     return (
       <div className="container-custom py-12">
@@ -105,14 +147,22 @@ export default function ResumeClient({ sessionId }: { sessionId: string | null }
         <div className="lg:col-span-2 card-beige">
           <div className="flex justify-between items-center mb-4">
             <h3 className="text-lg font-semibold text-ink-900">Resume Preview</h3>
-            <button
-              onClick={() => setIsEditing(!isEditing)}
-              className={`px-4 py-2 rounded text-sm font-medium transition-colors ${
-                isEditing ? 'bg-gold-300 text-ink-900 hover:bg-gold-400' : 'bg-beige-100 text-ink-900 hover:bg-beige-200'
-              }`}
-            >
-              {isEditing ? 'Done Editing' : 'Edit Resume'}
-            </button>
+            <div className="flex gap-2">
+              <button
+                onClick={() => setIsModalOpen(true)}
+                className="px-4 py-2 rounded text-sm font-medium transition-colors bg-beige-100 text-ink-900 hover:bg-beige-200"
+              >
+                View Original
+              </button>
+              <button
+                onClick={() => setIsEditing(!isEditing)}
+                className={`px-4 py-2 rounded text-sm font-medium transition-colors ${
+                  isEditing ? 'bg-gold-300 text-ink-900 hover:bg-gold-400' : 'bg-beige-100 text-ink-900 hover:bg-beige-200'
+                }`}
+              >
+                {isEditing ? 'Done Editing' : 'Edit Resume'}
+              </button>
+            </div>
           </div>
 
           <div className="max-h-[600px] overflow-y-auto">
@@ -309,8 +359,47 @@ export default function ResumeClient({ sessionId }: { sessionId: string | null }
           <div className="mt-8 p-4 bg-gold-300/20 rounded-lg">
             <p className="text-sm text-ink-900 font-medium">Tip. You can edit this resume before saving.</p>
           </div>
+
+          {/* Suggestions Section */}
+          <div className="mt-8">
+            <h3 className="text-lg font-semibold text-ink-900 mb-3">Improve Your Resume</h3>
+            <p className="text-sm text-ink-700 mb-3">
+              Have specific changes in mind? Enter your suggestions below and regenerate your resume.
+            </p>
+            <textarea
+              value={suggestions}
+              onChange={(e) => setSuggestions(e.target.value)}
+              placeholder="E.g., Add more technical skills, emphasize leadership experience, use more action verbs..."
+              className="w-full p-3 border border-ink-700/20 rounded-lg text-sm text-ink-900 placeholder-ink-700/50 focus:outline-none focus:ring-2 focus:ring-gold-300 min-h-[100px] resize-y"
+              disabled={isRegenerating}
+            />
+            <button
+              onClick={handleRegenerateResume}
+              disabled={isRegenerating || !suggestions.trim()}
+              className="btn-primary w-full mt-3 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+            >
+              {isRegenerating && (
+                <svg className="animate-spin h-5 w-5 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                  <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
+                  <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                </svg>
+              )}
+              {isRegenerating ? 'Regenerating Resume...' : 'Regenerate Resume'}
+            </button>
+          </div>
         </div>
       </div>
+
+      {/* Resume Comparison Modal */}
+      {resume && (
+        <ResumeComparisonModal
+          isOpen={isModalOpen}
+          onClose={() => setIsModalOpen(false)}
+          originalResumeText={originalResumeText}
+          generatedResume={resume}
+          atsTerms={allTerms}
+        />
+      )}
     </div>
   );
 }
