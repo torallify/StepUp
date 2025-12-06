@@ -11,6 +11,7 @@ export interface ResumeBullet {
   text: string;
   evidence_spans: EvidenceSpan[];
   matched_terms: string[];
+  change_rationale?: string; // Explanation for why this bullet was modified/reworded from original
 }
 
 export interface ResumeItem {
@@ -19,6 +20,8 @@ export interface ResumeItem {
   location?: string;
   dateRange?: string;
   bullets?: ResumeBullet[];
+  title_rationale?: string; // Explanation for why title was modified
+  organization_rationale?: string; // Explanation for why organization was modified
 }
 
 export interface ResumeSection {
@@ -34,6 +37,7 @@ export interface TailoredResume {
   linkedin?: string;
   github?: string;
   summary?: string;
+  summary_rationale?: string; // Explanation for why summary was modified
   sections: ResumeSection[];
   matched_term_count: number;
 }
@@ -72,6 +76,16 @@ export interface GenerateCoverLetterInput {
   forceOnePage?: boolean;
   // Optional hint for the model
   hint?: string;
+}
+
+export interface RegenerateTailoredResumeInput extends GenerateResumeInput {
+  currentResume: TailoredResume;
+  suggestions: string;
+}
+
+export interface RegenerateTailoredCoverLetterInput extends GenerateCoverLetterInput {
+  currentCoverLetter: TailoredCoverLetter;
+  suggestions: string;
 }
 
 export interface ValidationError {
